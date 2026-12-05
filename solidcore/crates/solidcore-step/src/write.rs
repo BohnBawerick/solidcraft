@@ -12,6 +12,7 @@ use crate::geom::{
 };
 use crate::p21::Param;
 
+pub mod pmi;
 pub mod product;
 pub mod topology;
 

@@ -22,6 +22,7 @@ use std::fmt::Write as _;
 use solidcore_record::Vec3;
 use solidcore_record::brep::Brep;
 
+use super::pmi::{self, ProductPmi, WriteError};
 use super::{GeomWriter, Writer, string, topology};
 use crate::p21::Param;
 use crate::vec::Vec3Geom as _;
@@ -234,10 +235,30 @@ pub fn products_with_face_names(
     header: &Header,
     face_name: impl Fn(usize, usize, usize) -> String,
 ) -> Result<Exported> {
-    if products.is_empty() || root >= products.len() {
-        return Err(ExportError::Nothing);
-    }
-    // Products reachable from the root.
+    write_products(products, root, header, face_name, &[])
+}
+
+/// [`products_with_face_names`] with the semantic PMI of some of the products: their datums,
+/// sizes and position tolerances ([`pmi`]). The PMI is checked against the products' records,
+/// and each size measured from its faces, before anything is written.
+///
+/// # Errors
+///
+/// [`WriteError::Pmi`] for PMI that cannot be written (which item, and why);
+/// [`WriteError::Export`] as [`products`].
+pub fn products_with_pmi(
+    products: &[ExportProduct],
+    root: usize,
+    header: &Header,
+    face_name: impl Fn(usize, usize, usize) -> String,
+    pmi: &[ProductPmi],
+) -> std::result::Result<Exported, WriteError> {
+    let checked = pmi::check(products, &reached(products, root), pmi).map_err(WriteError::Pmi)?;
+    write_products(products, root, header, face_name, &checked).map_err(WriteError::Export)
+}
+
+/// Which products the root reaches (none when the root is not one of them).
+fn reached(products: &[ExportProduct], root: usize) -> Vec<bool> {
     let mut reach = vec![false; products.len()];
     let mut todo = vec![root];
     while let Some(p) = todo.pop() {
@@ -250,6 +271,21 @@ pub fn products_with_face_names(
             }
         }
     }
+    reach
+}
+
+fn write_products(
+    products: &[ExportProduct],
+    root: usize,
+    header: &Header,
+    face_name: impl Fn(usize, usize, usize) -> String,
+    pmi: &[pmi::Checked<'_>],
+) -> Result<Exported> {
+    if products.is_empty() || root >= products.len() {
+        return Err(ExportError::Nothing);
+    }
+    // Products reachable from the root.
+    let reach = reached(products, root);
     let reached: Vec<(usize, &ExportProduct)> = products.iter().enumerate().filter(|(i, _)| reach.get(*i).copied().unwrap_or(false)).collect();
     // Only these are written: bodies in products the root does not reach do not count, and
     // neither do bodies with no face (they write no shape).
@@ -335,6 +371,10 @@ pub fn products_with_face_names(
     let mut face_ids: Vec<Vec<Vec<u64>>> = products.iter().map(|_| Vec::new()).collect();
     let mut edge_ids: Vec<Vec<Vec<u64>>> = products.iter().map(|_| Vec::new()).collect();
     let mut vertex_ids: Vec<Vec<Vec<u64>>> = products.iter().map(|_| Vec::new()).collect();
+    // Each product's PRODUCT_DEFINITION_SHAPE, and the representations each of its bodies'
+    // solids and sheets are in, for its PMI.
+    let mut shapes = vec![0u64; products.len()];
+    let mut body_reps: Vec<Vec<(Option<u64>, Option<u64>)>> = products.iter().map(|_| Vec::new()).collect();
     for &(pi, p) in &reached {
         let name = product_name(p);
         let prod = w.add_distinct("PRODUCT", &[s(&name), s(&name), s(""), refs(&[pctx])]);
@@ -349,6 +389,9 @@ pub fn products_with_face_names(
         if let Some(slot) = pd.get_mut(pi) {
             *slot = d;
         }
+        if let Some(slot) = shapes.get_mut(pi) {
+            *slot = pds;
+        }
         if let Some(slot) = shape_rep.get_mut(pi) {
             *slot = srep;
         }
@@ -362,6 +405,8 @@ pub fn products_with_face_names(
         let mut product_faces = Vec::new();
         let mut product_edges = Vec::new();
         let mut product_vertices = Vec::new();
+        // The solid run and the sheet run each body is in.
+        let mut body_runs: Vec<[Option<usize>; 2]> = Vec::new();
         for (bi, b) in p.bodies.iter().enumerate() {
             let before = w.non_finite();
             let written = topology::brep_with_face_names(&mut GeomWriter::new(&mut w), b.record, &b.name, &|fi| face_name(pi, bi, fi))
@@ -404,7 +449,10 @@ pub fn products_with_face_names(
             } else {
                 ctx
             };
-            for (runs, items) in [(&mut solid_runs, written.solids), (&mut sheet_runs, written.sheets.into_iter().collect())] {
+            let mut at = [None, None];
+            for (slot, (runs, items)) in
+                at.iter_mut().zip([(&mut solid_runs, written.solids), (&mut sheet_runs, written.sheets.into_iter().collect())])
+            {
                 if items.is_empty() {
                     continue;
                 }
@@ -412,7 +460,9 @@ pub fn products_with_face_names(
                     Some((_, list)) => list.extend(items),
                     None => runs.push((body_ctx, items)),
                 }
+                *slot = runs.len().checked_sub(1);
             }
+            body_runs.push(at);
         }
         if let Some(slot) = face_ids.get_mut(pi) {
             *slot = product_faces;
@@ -423,11 +473,19 @@ pub fn products_with_face_names(
         if let Some(slot) = vertex_ids.get_mut(pi) {
             *slot = product_vertices;
         }
-        let solids = solid_runs.into_iter().rev().map(|run| ("ADVANCED_BREP_SHAPE_REPRESENTATION", run));
-        let sheets = sheet_runs.into_iter().rev().map(|run| ("MANIFOLD_SURFACE_SHAPE_REPRESENTATION", run));
-        for (kind, (body_ctx, list)) in solids.chain(sheets) {
+        let mut run_reps = [vec![0u64; solid_runs.len()], vec![0u64; sheet_runs.len()]];
+        let solids = solid_runs.into_iter().enumerate().rev().map(|(i, run)| (0, i, "ADVANCED_BREP_SHAPE_REPRESENTATION", run));
+        let sheets = sheet_runs.into_iter().enumerate().rev().map(|(i, run)| (1, i, "MANIFOLD_SURFACE_SHAPE_REPRESENTATION", run));
+        for (k, i, kind, (body_ctx, list)) in solids.chain(sheets) {
             let rep = w.add_distinct(kind, &[s(&name), refs(&[list, vec![origin]].concat()), r(body_ctx)]);
             w.add_distinct("SHAPE_REPRESENTATION_RELATIONSHIP", &[s(""), s(""), r(srep), r(rep)]);
+            if let Some(slot) = run_reps.get_mut(k).and_then(|v| v.get_mut(i)) {
+                *slot = rep;
+            }
+        }
+        if let Some(slot) = body_reps.get_mut(pi) {
+            let rep = |k: usize, i: Option<usize>| i.and_then(|i| run_reps.get(k).and_then(|v| v.get(i)).copied());
+            *slot = body_runs.iter().map(|[solid, sheet]| (rep(0, *solid), rep(1, *sheet))).collect();
         }
     }
     if !product_ids.is_empty() {
@@ -456,6 +514,14 @@ pub fn products_with_face_names(
             ]);
             w.add_distinct("CONTEXT_DEPENDENT_SHAPE_REPRESENTATION", &[r(rr), r(pds)]);
         }
+    }
+    // Semantic PMI, each product's after the structure it refers to.
+    for checked in pmi {
+        let pi = checked.pmi.product;
+        let (Some(&shape), Some(faces), Some(representations)) = (shapes.get(pi), face_ids.get(pi), body_reps.get(pi)) else {
+            continue;
+        };
+        pmi::emit(&mut w, &pmi::Part { shape, context: ctx, millimetre: mm, faces, representations }, checked);
     }
     if !styled.is_empty() {
         w.add_distinct("MECHANICAL_DESIGN_GEOMETRIC_PRESENTATION_REPRESENTATION", &[s(""), refs(&styled), r(ctx)]);
