@@ -5,7 +5,7 @@ use cad_values::Vec3;
 use num_rational::BigRational;
 use num_traits::{One, Zero};
 use serde::{Deserialize, Serialize};
-use solidcraft_math::interval::Ivl;
+use cad_geom::interval::Ivl;
 
 use crate::exact::{q, qv};
 use crate::{LatticeError, MAX_COORD};

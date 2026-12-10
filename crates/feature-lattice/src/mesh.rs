@@ -43,7 +43,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use solidcraft_math::interval::Ivl;
+use cad_geom::interval::Ivl;
 
 use crate::field::{BoxState, Solid};
 use crate::{LatticeError, LatticeMesh, Limits, check_cancel};

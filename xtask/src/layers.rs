@@ -74,7 +74,7 @@ pub const TABLE: &[(&str, Class)] = &[
     ("feature-forms", Class::Layer(1)),
     ("feature-cell-grid", Class::Layer(1)),
     ("feature-contact", Class::Layer(1)),
-    // strut lattices and network gyroids in a box, meshed with a proved bound (plain values, the shared maths)
+    // strut lattices and network gyroids in a box, meshed with a proved bound (plain values, cad-geom's certified intervals)
     ("feature-lattice", Class::Layer(1)),
     ("feature-drawing", Class::Layer(1)),
     ("feature-fabrication", Class::Layer(1)),

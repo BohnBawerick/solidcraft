@@ -6718,14 +6718,14 @@ dependencies = [
 
 [[package]]
 name = "solidcraft-feature-lattice"
-version = "0.56.0"
+version = "0.60.1"
 dependencies = [
+ "cad-geom",
  "cad-values",
  "num-rational",
  "num-traits",
  "serde",
  "serde_json",
- "solidcraft-math",
  "thiserror 2.0.21",
 ]
 

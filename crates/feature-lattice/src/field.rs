@@ -32,7 +32,7 @@ use num_rational::BigRational;
 use std::cmp::Ordering;
 
 use num_traits::{ToPrimitive, Zero};
-use solidcraft_math::interval::Ivl;
+use cad_geom::interval::Ivl;
 
 use crate::LatticeError;
 use crate::cell::{CellKind, HalfStrut};
@@ -337,7 +337,7 @@ pub(crate) struct Gyroid {
 
 impl Gyroid {
     pub(crate) fn new(period: f64, anchor: [f64; 3], level: Grade) -> Self {
-        let tau = Ivl::new(solidcraft_math::interval::round_down(std::f64::consts::TAU), solidcraft_math::interval::round_up(std::f64::consts::TAU));
+        let tau = Ivl::new(cad_geom::interval::round_down(std::f64::consts::TAU), cad_geom::interval::round_up(std::f64::consts::TAU));
         Self { period, anchor, level, wave: tau / Ivl::from(period), slope: level.slope(), series: Series::new() }
     }
 

@@ -9,7 +9,7 @@
 //! turn `k` then swaps and negates them. No platform maths library is called, so the enclosure is
 //! the same on every machine.
 
-use solidcraft_math::interval::{Ivl, round_down, round_up};
+use cad_geom::interval::{Ivl, round_down, round_up};
 
 /// Terms of each series.
 const TERMS: usize = 10;

@@ -12,7 +12,7 @@ workspace = true
 
 [dependencies]
 cad-values = { workspace = true }
-solidcraft-math = { workspace = true }
+cad-geom = { workspace = true }
 serde = { workspace = true }
 thiserror = { workspace = true }
 # Exact rationals, to decide which side of the surface a grid point is on when rounded intervals
