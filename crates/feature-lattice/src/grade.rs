@@ -1,11 +1,11 @@
 //! A value that is constant, or changes linearly between two points: a strut radius or a gyroid
 //! level.
 
+use cad_geom::interval::Ivl;
 use cad_values::Vec3;
 use num_rational::BigRational;
 use num_traits::{One, Zero};
 use serde::{Deserialize, Serialize};
-use cad_geom::interval::Ivl;
 
 use crate::exact::{q, qv};
 use crate::{LatticeError, MAX_COORD};

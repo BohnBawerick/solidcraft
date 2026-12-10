@@ -6,8 +6,8 @@
 use std::collections::BTreeSet;
 use std::f64::consts::{PI, SQRT_2};
 
-use cad_values::Vec3;
 use cad_geom::interval::Ivl;
+use cad_values::Vec3;
 
 use crate::trig::Series;
 use crate::*;

@@ -31,8 +31,8 @@
 use num_rational::BigRational;
 use std::cmp::Ordering;
 
-use num_traits::{ToPrimitive, Zero};
 use cad_geom::interval::Ivl;
+use num_traits::{ToPrimitive, Zero};
 
 use crate::LatticeError;
 use crate::cell::{CellKind, HalfStrut};

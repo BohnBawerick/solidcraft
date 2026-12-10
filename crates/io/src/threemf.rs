@@ -631,7 +631,7 @@ fn model_xml_export(
         let id = objects.len() + 2 + built.len();
         if one_mesh(kept) {
             let painted = colored && kept.iter().any(|&k| objects.get(k).is_some_and(|o| !o.plain()));
-            one_mesh_object(&mut x, id, name, objects, kept, painted.then_some(first.as_slice()));
+            one_mesh_object(&mut x, id, name, objects, certified, kept, painted.then_some(first.as_slice()));
         } else {
             let _ = writeln!(x, "  <object id=\"{id}\" type=\"model\" name=\"{}\">", esc(name));
             x.push_str("   <components>\n");
@@ -658,13 +658,15 @@ fn model_xml_export(
 /// only, so two bodies that touch stay two closed shells), after the vertices of the members
 /// before it. With `first` (the base material index of each object's own colour, when the file
 /// is coloured) the object takes its first member's colour and each triangle its own member's
-/// colour or face look.
-fn one_mesh_object(x: &mut String, id: usize, name: &str, objects: &[MeshObject], members: &[usize], first: Option<&[usize]>) {
+/// colour or face look. A certified member (`certified`, as for [`model_xml_export`]) keeps its
+/// own vertices unwelded, as it does as an object on its own.
+fn one_mesh_object(x: &mut String, id: usize, name: &str, objects: &[MeshObject], certified: &[bool], members: &[usize], first: Option<&[usize]>) {
     let lead = members.first().and_then(|&k| first.and_then(|f| f.get(k))).copied();
     let mat = lead.map_or(String::new(), |own| format!(" pid=\"1\" pindex=\"{own}\""));
     let _ = writeln!(x, "  <object id=\"{id}\" type=\"model\" name=\"{}\"{mat}>", esc(name));
     x.push_str("   <mesh>\n    <vertices>\n");
-    let meshes: Vec<(usize, (Vec<[f64; 3]>, Vec<Tri>))> = members.iter().filter_map(|&k| objects.get(k).map(|o| (k, indexed(o)))).collect();
+    let meshes: Vec<(usize, (Vec<[f64; 3]>, Vec<Tri>))> =
+        members.iter().filter_map(|&k| objects.get(k).map(|o| (k, indexed(o, certified.get(k).copied().unwrap_or(false))))).collect();
     for (_, (verts, _)) in &meshes {
         for v in verts {
             let _ = writeln!(x, "     <vertex x=\"{}\" y=\"{}\" z=\"{}\"/>", v[0] as f32, v[1] as f32, v[2] as f32);
@@ -1511,7 +1513,7 @@ pub(crate) mod tests {
         certified.positions[2].y = f64::from(0.1_f32);
         certified.positions[3].z = f64::from(0.3_f32);
 
-        let bytes = write_3mf_export(&[ordinary.clone(), certified.clone()], &[], &[], None, &[false, true]).unwrap();
+        let bytes = write_3mf_export(&[ordinary.clone(), certified.clone()], &[], &[], None, PartsAs::Components, &[false, true]).unwrap();
         let (objects, _) = read_3mf(&bytes).unwrap();
         ordinary.positions[1].x = 0.1;
         assert_eq!(objects[0].positions, ordinary.positions);
