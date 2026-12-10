@@ -71,7 +71,7 @@ fn reported_deviation_covers_exported_vertices_outside_the_exact_box() {
         .map(|vertex| {
             let v = vertex.map(f64::from);
             let outside = |i: usize| (lo[i] - v[i]).max(v[i] - hi[i]).max(0.0);
-            outside(0).hypot(outside(1)).hypot(outside(2))
+            cad_geom::det::hypot(cad_geom::det::hypot(outside(0), outside(1)), outside(2))
         })
         .fold(0.0, f64::max);
     assert!(lower_bound > 0.0 && deviation >= lower_bound, "box-surface distance is at least {lower_bound}, reported deviation is {deviation}");
