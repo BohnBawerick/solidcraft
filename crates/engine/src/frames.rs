@@ -1563,7 +1563,7 @@ fn map_local_with_input(
         // put them into the feature's own frame.
         let def = crate::cmd::picked_axis(s, id, params).ok()??;
         let mut kind = solidcraft_doc::FeatureKind::ConstructionAxis { def };
-        kind.transform_geometry(&mat_inverse(&s.active_component_frame())?);
+        kind.transform_geometry(&mat_inverse(&s.active_component_frame())?).ok()?;
         let solidcraft_doc::FeatureKind::ConstructionAxis { def } = &kind else { return None };
         let mut out = params.clone();
         for (key, reference) in crate::cmd::picked_axis_refs(def).1 {

@@ -13796,7 +13796,7 @@ pub fn for_feature(app: &SolveApp, id: u64, marker: Option<usize>) -> Option<Dia
         // saved references are kept until a new pick replaces them (#28024).
         FeatureKind::ConstructionAxis { .. } => {
             let mut world = f.kind.clone();
-            world.transform_geometry(&feature_frame(s, f.component));
+            world.transform_geometry(&feature_frame(s, f.component)).ok()?;
             let FeatureKind::ConstructionAxis { def } = &world else { return None };
             let (command, refs) = solidcraft_engine::cmd::picked_axis_refs(def);
             let mut d = start(command)?;
