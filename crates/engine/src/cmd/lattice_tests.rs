@@ -361,12 +361,14 @@ fn simulator_writers_export_lattices_as_ordinary_meshes() {
     let state = s.model.state();
     let options = solidcraft_io::SdfOptions {
         name: "Lattice".into(),
+        gravity: true,
         is_static: true,
         model_uris: false,
         folder: String::new(),
         quality: solidcraft_io::MeshQuality::default(),
         bodies: Vec::new(),
         decals: Vec::new(),
+        component_decals: Vec::new(),
         description: String::new(),
     };
     let sdf = solidcraft_io::sdf_model(&s.doc, &state, &options).unwrap();
